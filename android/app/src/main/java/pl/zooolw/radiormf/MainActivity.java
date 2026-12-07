@@ -14,6 +14,7 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowInsets;
@@ -66,7 +67,6 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(0xFF151C2B);
         getWindow().setNavigationBarColor(0xFF0D121B);
         fullscreen = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("fullscreen", true);
-        applyFullscreen();
 
         web = new WebView(this);
         web.setBackgroundColor(0xFF0D121B);
@@ -117,6 +117,8 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+        // pełny ekran dopiero gdy okno ma już widok — na Androidzie 15+ wcześniej kończyło się awarią
+        applyFullscreen();
 
         myListener = json -> runOnUiThread(() -> {
             if (web != null) web.evaluateJavascript("window.__radio&&window.__radio(" + json + ")", null);
@@ -267,9 +269,18 @@ public class MainActivity extends Activity {
     }
 
     /** Pełny ekran: bez paska statusu i nawigacji; wysuwają się na chwilę po przeciągnięciu od krawędzi. */
-    @SuppressWarnings("deprecation")
     private void applyFullscreen() {
+        try {
+            applyFullscreenUnsafe();
+        } catch (Throwable t) {
+            Log.w("RadioRMF", "pełny ekran: " + t);
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void applyFullscreenUnsafe() {
         Window w = getWindow();
+        w.getDecorView(); // tworzy okno, jeśli jeszcze go nie ma (bez tego getInsetsController() bywa null/awaria)
         boolean on = fullscreen;
         if (on) w.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         else w.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
